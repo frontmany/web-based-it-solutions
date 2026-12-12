@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from blog.commands.arguments import Arguments
@@ -7,6 +9,7 @@ from blog.repositories.users.dummy import DummyUsersRepository
 from blog.repositories.users.interface import UsersRepository
 from blog.user import User
 from blog.uuid import UUID
+from tests.dummy_logger import DummyLogger
 
 
 class EmptyUsersRepository(UsersRepository):
@@ -43,10 +46,19 @@ def test_it_requires_last_name() -> None:
 
 def test_it_save_user_to_repository() -> None:
     repository = EmptyUsersRepository()
-    command = CreateUserCommand(repository)
+    command = CreateUserCommand(repository, DummyLogger())
 
     command.handle(Arguments({"username": "Ivan", "last_name": "Ivanov", "first_name": "Ivan"}))
 
     assert len(repository.saved) == 1
     assert repository.saved[0].username == "Ivan"
     assert str(repository.saved[0].name) == "Ivan Ivanov"
+
+def test_it_logs_create_user(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="test")
+    command = CreateUserCommand(EmptyUsersRepository(), logging.getLogger("test"))
+
+    command.handle(Arguments({"username": "Ivan", "last_name": "Ivanov", "first_name": "Ivan"}))
+
+    assert "Create user command started" in caplog.text
+    assert "User created:" in caplog.text

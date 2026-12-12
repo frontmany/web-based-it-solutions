@@ -1,3 +1,5 @@
+import logging
+
 from typing import Iterable
 from wsgiref.simple_server import make_server
 from wsgiref.types import WSGIEnvironment, StartResponse
@@ -11,6 +13,7 @@ from blog.http.response import ErrorResponse
 from bootstrap import build_container
 
 container = build_container()
+logger = container.get(logging.Logger)
 
 routes: dict[str, dict[str, type[Action]]] = {
     "GET": {
@@ -28,15 +31,19 @@ def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iter
         method = request.method()
         path = request.path()
     except HttpException as error:
+        logger.warning(str(error))
         return ErrorResponse(str(error)).send(start_response)
 
     if method not in routes or path not in routes[method]:
-        return ErrorResponse(f"Route not found: {method} {path}", status=404).send(start_response)
+        message = f"Route not found: {method} {path}"
+        logger.info(message)
+        return ErrorResponse(message, status=404).send(start_response)
 
     try:
         action = container.get(routes[method][path])
         response = action.handle(request)
     except Exception as error:
+        logger.exception("Unhandled error")
         return ErrorResponse(str(error), status=500).send(start_response)
 
     return response.send(start_response)
