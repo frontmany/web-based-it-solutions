@@ -8,10 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     PATH="/opt/venv/bin:$PATH"
 
+WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 
-RUN uv sync --frozen --no-install-project
-WORKDIR /app
 RUN uv sync --frozen
 
 COPY . .

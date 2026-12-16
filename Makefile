@@ -6,7 +6,7 @@ build: ## сборка образов
 	docker compose build
 
 up: ##
-	docker compose up --build
+	docker compose up -d --build
 
 up-d: ##
 	docker compose up -d --build
@@ -29,3 +29,6 @@ exec:
 pull:
 	docker compose pull
 
+
+shell:
+	docker compose exec app bash

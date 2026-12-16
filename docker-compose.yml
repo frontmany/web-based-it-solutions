@@ -3,6 +3,3 @@ services:
     build: .
     volumes:
       - .:/app
-    ports:
-      - "8000:8000"
-    command: python -m http.server 8000
