@@ -1,6 +1,7 @@
-from typing import Iterable
+import logging
+from collections.abc import Iterable
 from wsgiref.simple_server import make_server
-from wsgiref.types import WSGIEnvironment, StartResponse
+from wsgiref.types import StartResponse, WSGIEnvironment
 
 from blog.exceptions import HttpException
 from blog.http.actions.action import Action
@@ -13,13 +14,10 @@ from bootstrap import build_container
 container = build_container()
 
 routes: dict[str, dict[str, type[Action]]] = {
-    "GET": {
-        "/users/show": FindByUsername
-    },
-    "POST": {
-        "/users/create": CreateUser
-    }
+    "GET": {"/users/show": FindByUsername},
+    "POST": {"/users/create": CreateUser},
 }
+
 
 def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iterable[bytes]:
     request = Request(environ)
@@ -36,10 +34,12 @@ def application(environ: WSGIEnvironment, start_response: StartResponse) -> Iter
     try:
         action = container.get(routes[method][path])
         response = action.handle(request)
-    except Exception as error:
-        return ErrorResponse(str(error), status=500).send(start_response)
+    except Exception:
+        logging.getLogger(__name__).exception("Request failed: %s %s", method, path)
+        return ErrorResponse("Internal server error", status=500).send(start_response)
 
     return response.send(start_response)
+
 
 if __name__ == "__main__":
     with make_server("0.0.0.0", 8000, application) as server:

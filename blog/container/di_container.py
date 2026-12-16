@@ -7,11 +7,29 @@ from blog.exceptions import NotFoundException
 class DIContainer:
     def __init__(self) -> None:
         self._resolves: dict[type, Any] = {}
+        self._resolving: list[type] = []
 
     def bind(self, type_: type, resolver: type | object) -> None:
         self._resolves[type_] = resolver
 
+    def singleton(self, type_: type, cls: type) -> None:
+        """Создаёт один экземпляр класса для всех запросов этого типа."""
+        self.bind(type_, self.get(cls))
+
     def get[T](self, type_: type[T]) -> T:
+        if type_ in self._resolving:
+            start = self._resolving.index(type_)
+            cycle = self._resolving[start:] + [type_]
+            path = " -> ".join(cls.__name__ for cls in cycle)
+            raise NotFoundException(f"Circular dependency: {path}")
+
+        self._resolving.append(type_)
+        try:
+            return self._resolve(type_)
+        finally:
+            self._resolving.pop()
+
+    def _resolve[T](self, type_: type[T]) -> T:
         if type_ in self._resolves:
             resolver = self._resolves[type_]
             if isinstance(resolver, type):
@@ -29,11 +47,16 @@ class DIContainer:
         arguments: dict[str, Any] = {}
 
         for name, parameter in inspect.signature(constructor).parameters.items():
-            if name == "self" or parameter.kind in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD):
+            if name == "self" or parameter.kind in (
+                parameter.VAR_POSITIONAL,
+                parameter.VAR_KEYWORD,
+            ):
                 continue
 
             if name not in hints:
-                raise NotFoundException(f"Cannot resolve parameter without type hint: {type_.__qualname__}.{name}")
+                raise NotFoundException(
+                    f"Cannot resolve parameter without type hint: {type_.__qualname__}.{name}"
+                )
 
             try:
                 arguments[name] = self.get(hints[name])
@@ -56,6 +79,7 @@ class DIContainer:
             isinstance(type_, type)
             and type_.__module__ != "builtins"
             and not inspect.isabstract(type_)
+            and (type_.__init__ is object.__init__ or inspect.isfunction(type_.__init__))
         )
 
     @staticmethod
@@ -63,4 +87,3 @@ class DIContainer:
         if isinstance(type_, type):
             return f"{type_.__module__}.{type_.__qualname__}"
         return repr(type_)
-
