@@ -13,13 +13,16 @@ class Response(ABC):
         data = {"success": self.SUCCESS} | self.payload()
         return json.dumps(data, ensure_ascii=False).encode("utf-8")
 
-    def send(self, start_response: StartResponse) -> list[bytes]:
+    def send(
+        self, start_response: StartResponse, headers: list[tuple[str, str]] | None = None
+    ) -> list[bytes]:
         body = self.body()
         start_response(
             f"{self.status} {HTTPStatus(self.status).phrase}",
             [
                 ("Content-Type", "application/json; charset=utf-8"),
                 ("Content-Length", str(len(body))),
+                *(headers or []),
             ],
         )
         return [body]

@@ -1,6 +1,7 @@
-from collections.abc import Mapping, Iterable
+from collections.abc import Iterable, Mapping
 
 from blog.exceptions import ArgumentException
+
 
 class Arguments:
     def __init__(self, arguments: Mapping[object, object]) -> None:
@@ -25,8 +26,8 @@ class Arguments:
 
         return Arguments(arguments)
 
-    def get(self, name: str):
+    def get(self, name: str) -> str:
         if name not in self._arguments:
-            raise  ArgumentException(f"No such argument: {name}")
+            raise ArgumentException(f"No such argument: {name}")
 
         return self._arguments[name]
