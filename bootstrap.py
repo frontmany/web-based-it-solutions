@@ -1,4 +1,5 @@
 import logging
+import logging.handlers
 import os
 import sqlite3
 import sys
@@ -11,13 +12,35 @@ from blog.repositories.users.interface import UsersRepository
 from blog.repositories.users.sqlite import SqliteUsersRepository
 
 BASE_DIR = Path(__file__).parent
+LOG_MAX_BYTES = 1_048_576
+LOG_BACKUP_COUNT = 2
+
 
 def env_flag(name: str) -> bool:
     return os.environ.get(name, "0").strip().lower() in ("1", "true", "yes")
 
+
+def log_level() -> int:
+    value = os.environ.get("LOG_LEVEL", "DEBUG").strip().upper()
+    levels = logging.getLevelNamesMapping()
+    if value not in levels:
+        raise ValueError(f"Invalid LOG_LEVEL: {value}")
+    return levels[value]
+
+
+def file_handler(path: Path, formatter: logging.Formatter) -> logging.handlers.RotatingFileHandler:
+    handler = logging.handlers.RotatingFileHandler(
+        path, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUP_COUNT, encoding="utf-8"
+    )
+    handler.setFormatter(formatter)
+    return handler
+
+
 def build_logger() -> logging.Logger:
     logger = logging.getLogger("blog")
-    logger.setLevel(logging.DEBUG)
+    logger.setLevel(log_level())
+    for handler in logger.handlers:
+        handler.close()
     logger.handlers.clear()
     logger.propagate = False
 
@@ -27,14 +50,12 @@ def build_logger() -> logging.Logger:
         logs_dir = BASE_DIR / "logs"
         logs_dir.mkdir(exist_ok=True)
 
-        main_handler = logging.FileHandler(logs_dir / "blog.log", encoding="utf-8")
+        main_handler = file_handler(logs_dir / "blog.log", formatter)
         main_handler.addFilter(lambda record: record.levelno < logging.ERROR)
-        main_handler.setFormatter(formatter)
         logger.addHandler(main_handler)
 
-        error_handler = logging.FileHandler(logs_dir / "blog.error.log", encoding="utf-8")
+        error_handler = file_handler(logs_dir / "blog.error.log", formatter)
         error_handler.setLevel(logging.ERROR)
-        error_handler.setFormatter(formatter)
         logger.addHandler(error_handler)
 
     if env_flag("LOG_TO_CONSOLE"):
@@ -47,14 +68,15 @@ def build_logger() -> logging.Logger:
 
     return logger
 
+
 def build_container() -> DIContainer:
     load_dotenv(BASE_DIR / ".env")
 
     container = DIContainer()
 
+    container.bind(logging.Logger, build_logger())
     db_path = BASE_DIR / os.environ.get("SQLITE_DB_PATH", "blog.sqlite")
     container.bind(sqlite3.Connection, sqlite3.connect(db_path))
     container.bind(UsersRepository, SqliteUsersRepository)
-    container.bind(logging.Logger, build_logger())
 
     return container

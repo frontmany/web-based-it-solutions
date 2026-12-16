@@ -1,5 +1,4 @@
 import logging
-from logging import _Level
 
 
 class DummyLogger(logging.Logger):

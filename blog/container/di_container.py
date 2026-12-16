@@ -29,11 +29,16 @@ class DIContainer:
         arguments: dict[str, Any] = {}
 
         for name, parameter in inspect.signature(constructor).parameters.items():
-            if name == "self" or parameter.kind in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD):
+            if name == "self" or parameter.kind in (
+                parameter.VAR_POSITIONAL,
+                parameter.VAR_KEYWORD,
+            ):
                 continue
 
             if name not in hints:
-                raise NotFoundException(f"Cannot resolve parameter without type hint: {type_.__qualname__}.{name}")
+                raise NotFoundException(
+                    f"Cannot resolve parameter without type hint: {type_.__qualname__}.{name}"
+                )
 
             try:
                 arguments[name] = self.get(hints[name])
@@ -63,4 +68,3 @@ class DIContainer:
         if isinstance(type_, type):
             return f"{type_.__module__}.{type_.__qualname__}"
         return repr(type_)
-
