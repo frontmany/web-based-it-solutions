@@ -2,7 +2,7 @@ import pytest
 
 from blog.commands.arguments import Arguments
 from blog.commands.create_user_command import CreateUserCommand
-from blog.exceptions import CommandException, UserNotFoundException, ArgumentException
+from blog.exceptions import ArgumentException, CommandException, UserNotFoundException
 from blog.repositories.users.dummy import DummyUsersRepository
 from blog.repositories.users.interface import UsersRepository
 from blog.user import User
@@ -29,17 +29,20 @@ def test_it_throws_an_exception_when_user_already_exists() -> None:
     with pytest.raises(CommandException, match="User already exists: Ivan"):
         command.handle(Arguments({"username": "Ivan"}))
 
+
 def test_it_requires_first_name() -> None:
     command = CreateUserCommand(EmptyUsersRepository())
 
     with pytest.raises(ArgumentException, match="No such argument: first_name"):
         command.handle(Arguments({"username": "Ivan", "last_name": "Ivanov"}))
 
+
 def test_it_requires_last_name() -> None:
     command = CreateUserCommand(EmptyUsersRepository())
 
     with pytest.raises(ArgumentException, match="No such argument: last_name"):
         command.handle(Arguments({"username": "Ivan", "first_name": "Ivan"}))
+
 
 def test_it_save_user_to_repository() -> None:
     repository = EmptyUsersRepository()
@@ -50,3 +53,22 @@ def test_it_save_user_to_repository() -> None:
     assert len(repository.saved) == 1
     assert repository.saved[0].username == "Ivan"
     assert str(repository.saved[0].name) == "Ivan Ivanov"
+
+
+class RecordingUsersRepository(DummyUsersRepository):
+    def __init__(self) -> None:
+        self.saved: list[User] = []
+
+    def save(self, user: User) -> None:
+        self.saved.append(user)
+
+
+def test_it_does_not_save_a_duplicate_user() -> None:
+    repository = RecordingUsersRepository()
+    command = CreateUserCommand(repository)
+    arguments = Arguments({"username": "Ivan", "first_name": "Иван", "last_name": "Иванов"})
+
+    with pytest.raises(CommandException, match="User already exists: Ivan"):
+        command.handle(arguments)
+
+    assert repository.saved == []
